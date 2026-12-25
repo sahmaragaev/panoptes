@@ -22,11 +22,11 @@ system_metrics:
 ad_health:
   enabled: false
   domain_controllers:
-    - host: dc01.cedar.local
+    - host: dc01.example.local
       port: 636
-    - host: dc02.cedar.local
+    - host: dc02.example.local
       port: 636
-  domain: cedar.local
+  domain: example.local
 
 certificate_expiry:
   enabled: true

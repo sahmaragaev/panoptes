@@ -106,7 +106,7 @@ data:
     }
   api-keys.yml: |
     tenants:
-      - name: cedar-lab
-        key: pnpt_cedar_a1b2c3d4e5f6
+      - name: example
+        key: pnpt_example_a1b2c3d4e5f6
       - name: demo
         key: pnpt_demo_x9y8z7w6v5u4

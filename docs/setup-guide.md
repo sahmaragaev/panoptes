@@ -92,7 +92,7 @@ The `scripts/setup-vps.sh` script automates the initial server configuration.
 ssh root@<VPS_IP>
 
 # Clone the repository
-git clone https://github.com/ada-university/panoptes.git /opt/monitoring/panoptes
+git clone https://github.com/sahmaragaev/panoptes.git /opt/monitoring/panoptes
 cd /opt/monitoring/panoptes
 
 # Run the provisioning script (must be root)
@@ -140,7 +140,7 @@ This is the simplest deployment method, suitable for single-server setups and de
 ### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/ada-university/panoptes.git
+git clone https://github.com/sahmaragaev/panoptes.git
 cd panoptes
 ```
 
@@ -741,7 +741,7 @@ Install the Grafana Alloy agent on any remote Linux host to push metrics and log
 ### Automated Install
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/ada-university/panoptes/main/agent/install.sh | bash -s -- \
+curl -sSL https://raw.githubusercontent.com/sahmaragaev/panoptes/main/agent/install.sh | bash -s -- \
   --server https://panoptes.example.com:8080 \
   --key pnpt_myhost_xxxxxxxxxxxx \
   --tenant myhost

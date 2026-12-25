@@ -1,11 +1,11 @@
 [project]
 name = "panoptes"
 version = "1.0.0"
-description = "Unified Monitoring & Alerting System for university IT infrastructure"
+description = "Unified Monitoring & Alerting System for self-hosted servers"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [
-    { name = "ADA University", email = "cedar@ada.edu.az" },
+    { name = "Panoptes Contributors" },
 ]
 
 [project.optional-dependencies]

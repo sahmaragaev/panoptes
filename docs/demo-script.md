@@ -76,7 +76,7 @@ Complete these steps **at least 30 minutes before** the demo begins.
 
 ### Talking Points
 
-> "PANOPTES, the Unified Monitoring and Alerting System, is designed for the CeDAR infrastructure at ADA University. It brings together multiple open-source monitoring tools into a single platform."
+> "PANOPTES, the Unified Monitoring and Alerting System, is designed for self-hosted servers and networks. It brings together multiple open-source monitoring tools into a single platform."
 
 Show the architecture diagram (from `docs/architecture.md` or a prepared slide) and walk through:
 
@@ -371,7 +371,7 @@ rm /tmp/panoptes_disk_test
 
 > "Our custom Python exporter fills gaps that off-the-shelf exporters cannot cover. It checks HTTP health endpoints, monitors TLS certificate expiration, and can connect to Active Directory domain controllers."
 
-> "The AD health module connects to domain controllers via LDAP on port 636 and checks connectivity and replication status. In the CeDAR environment, this monitors the university's Active Directory infrastructure."
+> "The AD health module connects to domain controllers via LDAP on port 636 and checks connectivity and replication status. Where there is an Active Directory domain, this monitors it."
 
 > "Since the AD module requires access to actual domain controllers, it is disabled in this demo environment. But the architecture is in place -- you enable it by setting 'enabled: true' in the exporter config and providing the domain controller addresses."
 
@@ -394,7 +394,7 @@ rm /tmp/panoptes_disk_test
 
 2. **Install the agent on a remote host** (or a second terminal simulating a remote host):
    ```bash
-   curl -sSL https://raw.githubusercontent.com/ada-university/panoptes/main/agent/install.sh | bash -s -- \
+   curl -sSL https://raw.githubusercontent.com/sahmaragaev/panoptes/main/agent/install.sh | bash -s -- \
      --server https://panoptes.example.com:8080 \
      --key pnpt_demo-host_xxxxxxxxxxxx \
      --tenant demo-host
@@ -522,7 +522,7 @@ docker compose down -v && docker compose up -d
 
 **Q: Why Prometheus instead of other monitoring tools like Datadog or New Relic?**
 
-> "Prometheus is open-source and self-hosted, which means no vendor lock-in and no per-host licensing costs. For a university infrastructure, this is significant. It is also the de facto standard for cloud-native monitoring, with native Kubernetes integration and a massive ecosystem of exporters. The pull-based model simplifies firewall configuration -- we do not need to open inbound ports on monitored hosts."
+> "Prometheus is open-source and self-hosted, which means no vendor lock-in and no per-host licensing costs. For a self-hosted infrastructure, this is significant. It is also the de facto standard for cloud-native monitoring, with native Kubernetes integration and a massive ecosystem of exporters. The pull-based model simplifies firewall configuration -- we do not need to open inbound ports on monitored hosts."
 
 **Q: How does SaaS mode work for remote hosts?**
 
@@ -558,4 +558,4 @@ docker compose down -v && docker compose up -d
 
 **Q: How is this different from a student project? Is this production-ready?**
 
-> "The architecture follows industry best practices used at companies like GitLab and Cloudflare. The Prometheus + Grafana + Alertmanager stack is the same foundation used in production at thousands of companies. Our additions -- the custom exporter, webhook receiver, and Ansible remediation -- follow the same patterns. The deployment is containerized, configuration is version-controlled, and the system includes self-monitoring. For the CeDAR infrastructure scale, this is production-ready."
+> "The architecture follows industry best practices used at companies like GitLab and Cloudflare. The Prometheus + Grafana + Alertmanager stack is the same foundation used in production at thousands of companies. Our additions -- the custom exporter, webhook receiver, and Ansible remediation -- follow the same patterns. The deployment is containerized, configuration is version-controlled, and the system includes self-monitoring. For small to medium infrastructure, this is production-ready."

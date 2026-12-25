@@ -19,7 +19,7 @@
 
 ## Overview
 
-**PANOPTES** (Unified Monitoring & Alerting System) -- named after the all-seeing giant of Greek mythology -- is a comprehensive monitoring and alerting platform designed for university IT infrastructure at **CeDAR -- Center for Data Analytics Research at ADA University**. It integrates Prometheus, Grafana, Loki, snmp_exporter, and custom-built components into a single, cohesive platform deployed on Kubernetes (K3s). Panoptes provides real-time infrastructure observability, intelligent alerting with multi-channel notifications, log aggregation, SNMP network device monitoring, and automated self-healing remediation -- enabling the CeDAR operations team to maintain high availability and rapidly respond to incidents. A built-in SaaS mode with Grafana Alloy remote agents allows monitoring of distributed hosts behind NAT or firewalls.
+**PANOPTES** (Unified Monitoring & Alerting System) -- named after the all-seeing giant of Greek mythology -- is a comprehensive monitoring and alerting platform for self-hosted servers and networks. It integrates Prometheus, Grafana, Loki, snmp_exporter, and custom-built components into a single, cohesive platform deployed on Kubernetes (K3s). Panoptes provides real-time infrastructure observability, intelligent alerting with multi-channel notifications, log aggregation, SNMP network device monitoring, and automated self-healing remediation -- so that problems are noticed early and the routine ones are repaired without anyone being woken up. A built-in SaaS mode with Grafana Alloy remote agents allows monitoring of distributed hosts behind NAT or firewalls.
 
 ---
 
@@ -100,7 +100,7 @@ flowchart TB
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/ada-university/panoptes.git && cd panoptes
+git clone https://github.com/sahmaragaev/panoptes.git && cd panoptes
 
 # 2. Create your environment configuration
 cp .env.example .env   # Edit .env with your actual credentials
@@ -136,7 +136,7 @@ PANOPTES uses Docker Compose profiles to let you choose the footprint that fits 
 Install the Grafana Alloy agent on any remote Linux host to push metrics and logs back to PANOPTES:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/ada-university/panoptes/main/agent/install.sh | bash -s -- \
+curl -sSL https://raw.githubusercontent.com/sahmaragaev/panoptes/main/agent/install.sh | bash -s -- \
   --server https://panoptes.example.com:8080 \
   --key pnpt_myhost_xxxxxxxxxxxx \
   --tenant myhost
@@ -418,13 +418,10 @@ This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for d
 
 ## Authors
 
-**Senior Design Project**
-ADA University, Baku, Azerbaijan
-
-Built for the **CeDAR -- Center for Data Analytics Research** infrastructure team.
+Panoptes Contributors
 
 ---
 
 <p align="center">
-  <sub>PANOPTES -- Unified Monitoring & Alerting System | ADA University | 2026</sub>
+  <sub>PANOPTES -- Unified Monitoring & Alerting System | 2026</sub>
 </p>

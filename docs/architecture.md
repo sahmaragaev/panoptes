@@ -555,7 +555,7 @@ This starts the nginx gateway container in addition to the standard logging stac
 The current deployment runs all components as single instances. This is appropriate for:
 
 - Development and testing environments
-- Small to medium university infrastructure (up to ~50 monitored hosts)
+- Small to medium infrastructure (up to ~50 monitored hosts)
 - Budget-constrained deployments
 
 ### Recommended HA Upgrades for Production
