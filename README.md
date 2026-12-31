@@ -268,7 +268,7 @@ panoptes/
 ├── .env.example                        # Environment variable template
 ├── .gitignore
 ├── docker-compose.yml                  # Production compose file
-├── docker-compose.override.yml         # Development overrides (debug ports)
+├── docker-compose.dev.yml              # Development overrides (debug ports)
 ├── Makefile                            # Build and management commands
 └── README.md
 ```
@@ -402,7 +402,7 @@ We welcome contributions to PANOPTES. To contribute:
 Use the development override for debug logging and extra ports:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.override.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
 ### Code Style

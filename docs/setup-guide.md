@@ -220,7 +220,7 @@ With the `logging` profile, you will also see `loki` and `promtail`. With the `f
 For development with debug logging and extra ports:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.override.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
 This enables:

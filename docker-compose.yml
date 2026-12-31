@@ -39,7 +39,7 @@ services:
       - --collector.systemd.unit-include=.+\.service
       - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
     ports:
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
     mem_limit: 64m
     pid: host
     healthcheck:
@@ -149,7 +149,7 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
     ports:
-      - "8088:8080"
+      - "127.0.0.1:8088:8080"
     mem_limit: 96m
     privileged: true
     healthcheck:
@@ -165,7 +165,7 @@ services:
     build: ./exporters/custom-exporter
     container_name: custom-exporter
     ports:
-      - "9101:9101"
+      - "127.0.0.1:9101:9101"
     volumes:
       - ./exporters/custom-exporter/config.yaml:/app/config.yaml:ro
     depends_on:
@@ -231,7 +231,7 @@ services:
     volumes:
       - ./configs/snmp/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
     ports:
-      - "9116:9116"
+      - "127.0.0.1:9116:9116"
     networks:
       - monitoring
     mem_limit: 64m

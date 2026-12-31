@@ -40,8 +40,8 @@ echo ">>> Configuring UFW firewall rules..."
 ufw allow 22
 ufw allow 80
 ufw allow 443
-ufw allow 6443
-ufw allow 10250
+# Keep K3s API (6443) and Kubelet (10250) closed to the public internet.
+# If remote kubectl access is needed, allow 6443 only from a trusted admin IP.
 ufw --force enable
 
 echo ">>> Installing stress-ng for demo simulations..."
