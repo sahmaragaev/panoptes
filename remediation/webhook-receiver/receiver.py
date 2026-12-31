@@ -1,4 +1,6 @@
 import asyncio
+import hmac
+import json
 import logging
 import os
 import re
@@ -18,17 +20,27 @@ COOLDOWN_DURATION = timedelta(minutes=CONFIG["cooldown"]["duration_minutes"])
 PLAYBOOK_DIR = CONFIG["ansible"]["playbook_dir"]
 INVENTORY = CONFIG["ansible"]["inventory"]
 
-logging.basicConfig(
-    filename=CONFIG["logging"]["file"],
-    level=getattr(logging, CONFIG["logging"]["level"], logging.INFO),
-    format="%(asctime)s - %(levelname)s - %(message)s",
-)
+log_level = getattr(logging, CONFIG["logging"]["level"], logging.INFO)
+log_formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+
 logger = logging.getLogger("remediation")
+logger.setLevel(log_level)
 
 console_handler = logging.StreamHandler()
-console_handler.setLevel(getattr(logging, CONFIG["logging"]["level"], logging.INFO))
-console_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
+console_handler.setLevel(log_level)
+console_handler.setFormatter(log_formatter)
 logger.addHandler(console_handler)
+
+try:
+    file_handler = logging.FileHandler(CONFIG["logging"]["file"])
+    file_handler.setLevel(log_level)
+    file_handler.setFormatter(log_formatter)
+    logger.addHandler(file_handler)
+except OSError:
+    logger.warning(
+        "Log file %s is not writable; logging to stderr only",
+        CONFIG["logging"]["file"],
+    )
 
 app = FastAPI(title="Panoptes Remediation Webhook Receiver")
 
@@ -43,6 +55,29 @@ PLAYBOOK_MAP = {
 cooldowns: dict[str, datetime] = {}
 history: list[dict[str, Any]] = []
 MAX_HISTORY = 50
+MAX_WEBHOOK_BODY_BYTES = 1 << 20
+
+RESERVED_HOSTS = frozenset({"all", "localhost", "ungrouped", "127.0.0.1", "::1"})
+PROTECTED_SERVICES = frozenset({
+    "ssh",
+    "ssh.service",
+    "sshd",
+    "sshd.service",
+    "docker",
+    "docker.service",
+    "containerd",
+    "containerd.service",
+    "systemd-journald",
+    "systemd-journald.service",
+    "systemd-udevd",
+    "systemd-udevd.service",
+    "networking",
+    "networking.service",
+    "networkmanager",
+    "networkmanager.service",
+    "systemd-networkd",
+    "systemd-networkd.service",
+})
 
 _cooldowns_lock = threading.Lock()
 _history_lock = threading.Lock()
@@ -52,6 +87,59 @@ def validate_input(value: str) -> str:
     if not value or value.startswith("-") or not re.fullmatch(r"[a-zA-Z0-9_.:@-]+", value):
         raise ValueError(f"Invalid input: {value}")
     return value
+
+
+def validate_host(value: str) -> str:
+    if (
+        not value
+        or value.startswith("-")
+        or value.lower() in RESERVED_HOSTS
+        or not re.fullmatch(r"[a-zA-Z0-9_.-]+", value)
+    ):
+        raise ValueError(f"Invalid input: {value}")
+    return value
+
+
+def _collect_hosts(node: Any, out: set[str]) -> None:
+    if not isinstance(node, dict):
+        return
+    hosts = node.get("hosts")
+    if isinstance(hosts, dict):
+        for host in hosts:
+            if isinstance(host, str) and host.lower() not in RESERVED_HOSTS:
+                out.add(host)
+    children = node.get("children")
+    if isinstance(children, dict):
+        for child in children.values():
+            _collect_hosts(child, out)
+
+
+def load_inventory_hosts() -> set[str] | None:
+    if not os.path.isfile(INVENTORY):
+        return None
+    try:
+        with open(INVENTORY, "r") as f:
+            data = yaml.safe_load(f)
+    except Exception:
+        logger.warning("Failed to parse inventory file %s", INVENTORY)
+        return set()
+    if not isinstance(data, dict):
+        return set()
+    hosts: set[str] = set()
+    for group in data.values():
+        _collect_hosts(group, hosts)
+    return hosts
+
+
+def _check_auth(request: Request) -> JSONResponse | None:
+    token = os.environ.get("WEBHOOK_AUTH_TOKEN", "")
+    if not token:
+        return None
+    auth_header = request.headers.get("authorization", "")
+    scheme, _, provided = auth_header.partition(" ")
+    if scheme.lower() != "bearer" or not hmac.compare_digest(provided, token):
+        return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return None
 
 
 def is_in_cooldown(host: str, remediation: str) -> bool:
@@ -83,7 +171,7 @@ def try_acquire_cooldown(host: str, remediation: str) -> bool:
 
 def run_playbook(playbook: str, target_host: str, extra_vars: dict | None = None) -> dict:
     playbook_path = os.path.join(PLAYBOOK_DIR, os.path.basename(playbook))
-    validate_input(target_host)
+    validate_host(target_host)
     cmd = [
         "ansible-playbook",
         playbook_path,
@@ -147,8 +235,24 @@ def add_history(entry: dict) -> None:
 
 @app.post("/webhook")
 async def webhook(request: Request):
+    auth_error = _check_auth(request)
+    if auth_error is not None:
+        return auth_error
+
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > MAX_WEBHOOK_BODY_BYTES:
+                return JSONResponse(status_code=413, content={"error": "request body too large"})
+        except ValueError:
+            return JSONResponse(status_code=400, content={"error": "invalid content-length"})
+
+    raw_body = await request.body()
+    if len(raw_body) > MAX_WEBHOOK_BODY_BYTES:
+        return JSONResponse(status_code=413, content={"error": "request body too large"})
+
     try:
-        payload = await request.json()
+        payload = json.loads(raw_body)
     except Exception:
         return JSONResponse(status_code=400, content={"error": "invalid json"})
 
@@ -161,9 +265,18 @@ async def webhook(request: Request):
     if not isinstance(alerts, list):
         return JSONResponse(status_code=400, content={"error": "invalid payload"})
 
+    allowed_hosts = load_inventory_hosts()
     results = []
 
     for alert in alerts:
+        if not isinstance(alert, dict):
+            results.append({
+                "alert": "unknown",
+                "status": "skipped",
+                "reason": "invalid alert object",
+            })
+            continue
+
         labels = alert.get("labels", {})
         annotations = alert.get("annotations", {})
         remediation = labels.get("remediation", annotations.get("remediation", ""))
@@ -217,11 +330,19 @@ async def webhook(request: Request):
         extra_vars = {}
         cooldown_action = remediation
         if remediation == "restart_service":
+            if service_name.lower() in PROTECTED_SERVICES:
+                logger.warning("Refusing to restart protected service: %s", service_name)
+                results.append({
+                    "alert": alert_name,
+                    "status": "skipped",
+                    "reason": f"protected service: {service_name}",
+                })
+                continue
             extra_vars["service_name"] = service_name
             cooldown_action = f"{remediation}:{service_name}"
 
         try:
-            validate_input(target_host)
+            validate_host(target_host)
             for v in extra_vars.values():
                 validate_input(v)
         except ValueError as exc:
@@ -230,6 +351,15 @@ async def webhook(request: Request):
                 "alert": alert_name,
                 "status": "skipped",
                 "reason": str(exc),
+            })
+            continue
+
+        if allowed_hosts is not None and target_host not in allowed_hosts:
+            logger.warning("Target host %s is not in inventory", target_host)
+            results.append({
+                "alert": alert_name,
+                "status": "skipped",
+                "reason": f"host not in inventory: {target_host}",
             })
             continue
 
@@ -274,13 +404,19 @@ async def health():
 
 
 @app.get("/history")
-async def get_history():
+async def get_history(request: Request):
+    auth_error = _check_auth(request)
+    if auth_error is not None:
+        return auth_error
     with _history_lock:
         return {"history": list(history)}
 
 
 @app.get("/cooldowns")
-async def get_cooldowns():
+async def get_cooldowns(request: Request):
+    auth_error = _check_auth(request)
+    if auth_error is not None:
+        return auth_error
     now = datetime.now(timezone.utc)
     active = {}
     expired_keys = []

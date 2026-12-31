@@ -382,3 +382,88 @@ def test_webhook_skips_tenant_alerts(mock_run):
     response = client.post("/webhook", json={"alerts": [alert]})
     assert response.json()["results"][0]["status"] == "skipped"
     mock_run.assert_not_called()
+
+
+@pytest.mark.parametrize("bad_host", ["all", "localhost", "127.0.0.1", "panoptes-vps:localhost"])
+@patch("receiver.subprocess.run")
+def test_webhook_rejects_ansible_host_patterns_and_localhost(mock_run, bad_host):
+    alert = _service_alert("nginx.service", hostname=bad_host)
+    response = client.post("/webhook", json={"alerts": [alert]})
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["status"] == "skipped"
+    assert "Invalid input" in result["reason"]
+    mock_run.assert_not_called()
+
+
+@patch("receiver.subprocess.run")
+def test_webhook_rejects_inventory_group_and_unknown_host(mock_run, tmp_path):
+    inv = tmp_path / "hosts.yml"
+    inv.write_text(
+        "all:\n"
+        "  children:\n"
+        "    linux_servers:\n"
+        "      hosts:\n"
+        "        panoptes-vps:\n"
+        "          ansible_connection: ssh\n"
+    )
+    mock_run.return_value = MagicMock(returncode=0, stdout="ok", stderr="")
+
+    with patch.object(receiver, "INVENTORY", str(inv)):
+        alerts = [
+            _service_alert("nginx.service", hostname="linux_servers"),
+            _service_alert("nginx.service", hostname="other-host"),
+            _service_alert("nginx.service", hostname="panoptes-vps"),
+        ]
+        response = client.post("/webhook", json={"alerts": alerts})
+
+    results = response.json()["results"]
+    assert [r["status"] for r in results] == ["skipped", "skipped", "success"]
+    mock_run.assert_called_once()
+
+
+@pytest.mark.parametrize("service", ["sshd.service", "ssh.service", "docker.service"])
+@patch("receiver.subprocess.run")
+def test_webhook_skips_protected_services(mock_run, service):
+    response = client.post("/webhook", json={"alerts": [_service_alert(service)]})
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["status"] == "skipped"
+    assert "protected service" in result["reason"]
+    mock_run.assert_not_called()
+
+
+@patch("receiver.subprocess.run")
+def test_webhook_bearer_auth_when_configured(mock_run):
+    mock_run.return_value = MagicMock(returncode=0, stdout="ok", stderr="")
+
+    with patch.dict(os.environ, {"WEBHOOK_AUTH_TOKEN": "s3cr3t-token"}):
+        assert client.get("/health").status_code == 200
+        assert client.post("/webhook", json=SAMPLE_ALERT_PAYLOAD).status_code == 401
+        assert client.get("/history").status_code == 401
+        assert client.get("/cooldowns").status_code == 401
+        assert (
+            client.post(
+                "/webhook",
+                json=SAMPLE_ALERT_PAYLOAD,
+                headers={"Authorization": "Bearer wrong"},
+            ).status_code
+            == 401
+        )
+        ok = client.post(
+            "/webhook",
+            json=SAMPLE_ALERT_PAYLOAD,
+            headers={"Authorization": "Bearer s3cr3t-token"},
+        )
+        assert ok.status_code == 200
+        assert client.get("/history", headers={"Authorization": "Bearer s3cr3t-token"}).status_code == 200
+
+
+def test_webhook_rejects_oversized_body():
+    oversized = b'{"alerts":[]}' + b" " * (receiver.MAX_WEBHOOK_BODY_BYTES + 1)
+    response = client.post(
+        "/webhook",
+        content=oversized,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
